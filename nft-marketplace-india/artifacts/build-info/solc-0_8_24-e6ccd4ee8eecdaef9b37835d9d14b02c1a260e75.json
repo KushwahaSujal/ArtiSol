@@ -1,0 +1,35 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_24-e6ccd4ee8eecdaef9b37835d9d14b02c1a260e75",
+  "solcVersion": "0.8.24",
+  "solcLongVersion": "0.8.24+commit.e11b9ed9",
+  "userSourceNameMap": {
+    "contracts/Marketplace.sol": "project/contracts/Marketplace.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "shanghai",
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode",
+            "evm.deployedBytecode",
+            "evm.methodIdentifiers",
+            "metadata"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/Marketplace.sol": {
+        "content": "// SPDX-License-Identifier: MIT\r\npragma solidity ^0.8.24;\r\n\r\ncontract Marketplace {\r\n    struct Listing {\r\n        address seller;\r\n        uint256 priceWei;\r\n        bool sold;\r\n    }\r\n\r\n    struct ListingKey {\r\n        address nftContract;\r\n        uint256 tokenId;\r\n    }\r\n\r\n    event Listed(address indexed seller, address indexed nftContract, uint256 indexed tokenId, uint256 priceWei);\r\n    event Purchased(address indexed buyer, address indexed nftContract, uint256 indexed tokenId, uint256 priceWei);\r\n\r\n    // key = keccak256(abi.encodePacked(nftContract, tokenId))\r\n    mapping(bytes32 => Listing) private _listings;\r\n    ListingKey[] private _listingKeys;\r\n\r\n    function _key(address nftContract, uint256 tokenId) private pure returns (bytes32) {\r\n        return keccak256(abi.encodePacked(nftContract, tokenId));\r\n    }\r\n\r\n    function listingCount() external view returns (uint256) {\r\n        return _listingKeys.length;\r\n    }\r\n\r\n    function getListingByIndex(uint256 index)\r\n        external\r\n        view\r\n        returns (address nftContract, uint256 tokenId, address seller, uint256 priceWei, bool sold)\r\n    {\r\n        ListingKey memory k = _listingKeys[index];\r\n        nftContract = k.nftContract;\r\n        tokenId = k.tokenId;\r\n        bytes32 key = _key(nftContract, tokenId);\r\n        Listing memory l = _listings[key];\r\n        return (nftContract, tokenId, l.seller, l.priceWei, l.sold);\r\n    }\r\n\r\n    function getListing(address nftContract, uint256 tokenId)\r\n        external\r\n        view\r\n        returns (address seller, uint256 priceWei, bool sold)\r\n    {\r\n        Listing memory l = _listings[_key(nftContract, tokenId)];\r\n        return (l.seller, l.priceWei, l.sold);\r\n    }\r\n\r\n    function listItem(address nftContract, uint256 tokenId, uint256 priceWei) external {\r\n        require(nftContract != address(0), \"NFT_ZERO\");\r\n        require(priceWei > 0, \"PRICE_ZERO\");\r\n\r\n        bytes32 key = _key(nftContract, tokenId);\r\n        Listing storage existing = _listings[key];\r\n        require(existing.seller == address(0) || existing.sold, \"ALREADY_LISTED\");\r\n\r\n        _listings[key] = Listing({ seller: msg.sender, priceWei: priceWei, sold: false });\r\n        _listingKeys.push(ListingKey({ nftContract: nftContract, tokenId: tokenId }));\r\n\r\n        emit Listed(msg.sender, nftContract, tokenId, priceWei);\r\n    }\r\n\r\n    function buyItem(address nftContract, uint256 tokenId) external payable {\r\n        bytes32 key = _key(nftContract, tokenId);\r\n        Listing storage l = _listings[key];\r\n\r\n        require(l.seller != address(0), \"NOT_LISTED\");\r\n        require(!l.sold, \"SOLD\");\r\n        require(msg.value == l.priceWei, \"BAD_VALUE\");\r\n\r\n        l.sold = true;\r\n\r\n        (bool ok, ) = payable(l.seller).call{ value: msg.value }(\"\");\r\n        require(ok, \"PAY_FAIL\");\r\n\r\n        emit Purchased(msg.sender, nftContract, tokenId, msg.value);\r\n    }\r\n}\r\n"
+      }
+    }
+  }
+}
